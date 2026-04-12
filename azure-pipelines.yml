@@ -7,26 +7,26 @@ pool:
 jobs:
   - job: Build
     steps:
-    - task: NodeTool@0
+    - task: UseNode@1
       inputs:
-        versionSpec: '22.x'
+        version: '24.x'
       displayName: 'Install Node.js'
     - script: |
         npm install
-      displayName: 'Install API dependencies'
+      displayName: 'Install project dependencies'
     - script: |
         npm run build
-      displayName: 'Build the API'
+      displayName: 'Build the project'
     - task: CopyFiles@2
       inputs:
         Contents: 'node_modules/**'
         TargetFolder: 'dist'
-      displayName: 'Copy dependencies to build output directory'
+      displayName: 'Copy dependencies to the build output directory'
     - task: CopyFiles@2
       inputs:
         Contents: 'package.json'
         TargetFolder: 'dist'
-      displayName: 'Copy package.json to build output directory'
+      displayName: 'Copy package.json to the build output directory'
     - task: ArchiveFiles@2
       inputs:
         rootFolderOrFile: '$(Build.SourcesDirectory)/dist'
