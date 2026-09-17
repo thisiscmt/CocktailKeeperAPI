@@ -1,30 +1,62 @@
 import express, {Request, Response} from 'express';
+import { drive_v3, google } from 'googleapis';
+import Schema$File = drive_v3.Schema$File;
 
-import * as AuthService from '../services/authService.js';
+import { DataProvider } from '../enums/enums.js';
+import * as AuthService from '../services/userService.js';
 import * as DataService from '../services/dataService.js';
+import * as Constants from '../constants/constants.js';
 
 const cocktailRouter = express.Router();
 
 cocktailRouter.get('/backup', async (request: Request, response: Response) => {
     try {
-        const user = AuthService.verifyUser(request.headers.authorization || '');
+        const provider = request.query.provider || '';
 
-        if (user) {
-            const provider = request.query.provider || '';
-            let cocktailDataJSON = '';
+        switch (provider) {
+            case DataProvider.Server:
+            {
+                const user = AuthService.verifyUser(request.headers.authorization || '');
 
-            switch (provider) {
-                case 'server':
-                    cocktailDataJSON = await DataService.getServerBackup(user);
-                    break;
-                default:
-                    response.status(400).send('Unsupported provider specified');
-                    return;
+                if (user) {
+                    const cocktailDataJSON = await DataService.getServerBackup(user);
+                    response.status(200).send(cocktailDataJSON);
+                } else {
+                    response.status(401).send('Authentication failed');
+                }
+
+                break;
             }
+            case DataProvider.GoogleDrive:
+            {
+                const drive = google.drive({version: 'v3', auth: request.app.locals.googleAuthClient });
+                let fileId: string;
 
-            response.status(200).send(cocktailDataJSON);
-        } else {
-            response.status(401).send('Authentication failed');
+                if (request.query.fileId) {
+                    fileId = request.query.fileId as string;
+                } else {
+                    const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClient);
+
+                    if (result.files !== undefined && result.files.length > 0 && result.files[0].id) {
+                        fileId = result.files[0].id;
+                    } else {
+                        response.status(404).send('Unable to find current backup');
+                        return;
+                    }
+                }
+
+                const file = await drive.files.export({
+                    fileId,
+                    mimeType: 'application/json'
+                });
+
+                response.status(200).send(file.data);
+
+                break;
+            }
+            default:
+                response.status(400).send('Unsupported provider specified');
+                break;
         }
     } catch (error) {
         // TODO: Log this somewhere
@@ -36,19 +68,100 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
 
 cocktailRouter.post('/backup', async (request: Request, response: Response) => {
     try {
-        const user = AuthService.verifyUser(request.headers.authorization || '');
+        const provider = request.body.provider || '';
 
-        if (user) {
-            await DataService.createServerBackup(user, request.body.data);
-            response.status(200).send();
-        } else {
-            response.status(401).send('Authentication failed');
+        switch (provider) {
+            case DataProvider.Server:
+            {
+                const user = AuthService.verifyUser(request.headers.authorization || '');
+
+                if (user) {
+                    await DataService.createServerBackup(user, request.body.data);
+                    response.status(200).send();
+                } else {
+                    response.status(401).send('Authentication failed');
+                }
+
+                break;
+            }
+            case DataProvider.GoogleDrive:
+            {
+                const requestBody: Schema$File = { name: Constants.COCKTAIL_DATA_FILE };
+
+                const media = {
+                    mimeType: 'application/json',
+                    body: request.body.data
+                };
+
+                const drive = google.drive({version: 'v3', auth: request.app.locals.googleAuthClient });
+                const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClient);
+                let fileId: string | null | undefined;
+
+                if (result.files !== undefined && result.files.length > 0 && result.files[0].id) {
+                    const existingFile = await drive.files.update({
+                        fileId: result.files[0].id,
+                        fields: 'id',
+                        requestBody,
+                        media
+                    });
+
+                    fileId = existingFile.data.id;
+                } else {
+                    requestBody.parents = ['appDataFolder'];
+
+                    const newFile = await drive.files.create({
+                        fields: 'id',
+                        requestBody,
+                        media
+                    });
+
+                    fileId = newFile.data.id;
+                }
+
+                response.status(200).send({ fileId });
+
+                break;
+            }
+            default:
+                response.status(400).send('Unsupported provider specified');
+                return;
         }
     } catch (error) {
         // TODO: Log this somewhere
         console.log(error);
 
         response.status(500).send('Error storing cocktail data');
+    }
+});
+
+cocktailRouter.get('/backup/meta', async (request: Request, response: Response) => {
+    try {
+        const provider = request.query.provider || '';
+
+        switch (provider) {
+            case DataProvider.Server:
+            {
+                // TODO: Send metadata for the backup file
+                response.status(200).send({});
+
+                break;
+            }
+            case DataProvider.GoogleDrive:
+            {
+                const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClient);
+                response.status(200).send(result);
+
+                break;
+            }
+            default:
+                response.status(400).send('Unsupported provider specified');
+                break;
+        }
+    } catch (error) {
+        // TODO: Log this somewhere
+        console.log(error);
+
+        response.status(500).send('Error retrieving metadata for cocktail data backup');
     }
 });
 

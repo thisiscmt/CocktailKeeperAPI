@@ -1,6 +1,10 @@
 import http from 'http';
+import dotenv from 'dotenv';
+import google from 'googleapis';
 
 import app from './app.js';
+
+dotenv.config();
 
 const port = process.env.PORT || 3060;
 
@@ -37,6 +41,12 @@ function onError(error: NodeJS.ErrnoException) {
 
 try {
     app.set('port', port);
+
+    app.locals.googleAuthClient = new google.Auth.OAuth2Client({
+        clientId: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        redirectUri: 'http://localhost:3000/auth'
+    });
 
     const server = http.createServer(app);
     server.listen(port);
