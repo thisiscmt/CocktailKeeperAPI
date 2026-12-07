@@ -44,7 +44,7 @@ export const getBackupFromGoogle = async (authClient: Auth.OAuth2Client) => {
         q: `name = '${Constants.COCKTAIL_DATA_FILE}'`,
         pageSize: 10,
         fields: 'files(id, name, modifiedTime)',
-        spaces: 'appDataFolder'
+        spaces: 'drive'
     });
 
     return result.data;

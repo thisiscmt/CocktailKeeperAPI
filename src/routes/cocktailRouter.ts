@@ -29,13 +29,25 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
             }
             case DataProvider.GoogleDrive:
             {
-                const drive = google.drive({version: 'v3', auth: request.app.locals.googleAuthClient });
+                // if (request.cookies[Constants.AUTH_STATE_COOKIE] === undefined) {
+                //     response.status(400).send('Missing state parameter');
+                //     return;
+                // }
+
+                const authState = request.cookies[Constants.AUTH_STATE_COOKIE] || '';
+
+                if (!request.app.locals.googleAuthClients[authState]) {
+                    response.status(401).send('Could not find Google authentication client');
+                    return;
+                }
+
+                const drive = google.drive({version: 'v3', auth: request.app.locals.googleAuthClients[authState] });
                 let fileId: string;
 
                 if (request.query.fileId) {
                     fileId = request.query.fileId as string;
                 } else {
-                    const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClient);
+                    const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
 
                     if (result.files !== undefined && result.files.length > 0 && result.files[0].id) {
                         fileId = result.files[0].id;
@@ -86,6 +98,18 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
             }
             case DataProvider.GoogleDrive:
             {
+                // if (request.cookies[Constants.AUTH_STATE_COOKIE] === undefined) {
+                //     response.status(400).send('Missing state parameter');
+                //     return;
+                // }
+
+                const authState = request.cookies[Constants.AUTH_STATE_COOKIE] || '';
+
+                if (!request.app.locals.googleAuthClients[authState]) {
+                    response.status(401).send('Could not find Google authentication client');
+                    return;
+                }
+
                 const requestBody: Schema$File = { name: Constants.COCKTAIL_DATA_FILE };
 
                 const media = {
@@ -93,32 +117,30 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
                     body: request.body.data
                 };
 
-                const drive = google.drive({version: 'v3', auth: request.app.locals.googleAuthClient });
-                const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClient);
-                let fileId: string | null | undefined;
+                const drive = google.drive({version: 'v3', auth: request.app.locals.googleAuthClients[authState] });
+                let backup = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
 
-                if (result.files !== undefined && result.files.length > 0 && result.files[0].id) {
-                    const existingFile = await drive.files.update({
-                        fileId: result.files[0].id,
+                if (backup.files !== undefined && backup.files.length > 0 && backup.files[0].id) {
+                    await drive.files.update({
+                        fileId: backup.files[0].id,
                         fields: 'id',
                         requestBody,
                         media
                     });
-
-                    fileId = existingFile.data.id;
                 } else {
-                    requestBody.parents = ['appDataFolder'];
+                    // TODO: Add support for a dedicated folder for the backup
+                    // requestBody.parents = ['appDataFolder'];
 
-                    const newFile = await drive.files.create({
+                    await drive.files.create({
                         fields: 'id',
                         requestBody,
                         media
                     });
 
-                    fileId = newFile.data.id;
+                    backup = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
                 }
 
-                response.status(200).send({ fileId });
+                response.status(200).send(backup);
 
                 break;
             }
@@ -148,7 +170,19 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
             }
             case DataProvider.GoogleDrive:
             {
-                const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClient);
+                // if (request.cookies[Constants.AUTH_STATE_COOKIE] === undefined) {
+                //     response.status(400).send('Missing state parameter');
+                //     return;
+                // }
+
+                const authState = request.cookies[Constants.AUTH_STATE_COOKIE] || '';
+
+                if (!request.app.locals.googleAuthClients[authState]) {
+                    response.status(401).send('Could not find Google authentication client');
+                    return;
+                }
+
+                const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
                 response.status(200).send(result);
 
                 break;

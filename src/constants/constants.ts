@@ -1,2 +1,2 @@
-export const COCKTAIL_DATA_FOLDER = 'Cocktail Keeper';
 export const COCKTAIL_DATA_FILE = 'Cocktail Keeper.json';
+export const AUTH_STATE_COOKIE = 'CK_AuthState';

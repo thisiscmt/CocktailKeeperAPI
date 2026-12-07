@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 
 import baseRouter from './routes/baseRouter.js';
 import cocktailRouter from './routes/cocktailRouter.js';
@@ -11,6 +12,7 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 app.use(cors({
     origin: function(_origin, callback){
         if (process.env.NODE_ENV === 'production') {
