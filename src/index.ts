@@ -2,6 +2,7 @@ import http from 'http';
 import dotenv from 'dotenv';
 
 import app from './app.js';
+import * as SharedService from './services/sharedService.js';
 
 dotenv.config();
 
@@ -9,6 +10,7 @@ const port = process.env.PORT || 3060;
 
 function onError(error: NodeJS.ErrnoException) {
     if (error.syscall !== 'listen') {
+        logger.error(error);
         throw error;
     }
 
@@ -20,16 +22,17 @@ function onError(error: NodeJS.ErrnoException) {
 
     switch (error.code) {
         case 'EACCES':
-            console.error(bind + ' requires elevated privileges');
+            logger.error(bind + ' requires elevated privileges');
             exitProcess = true;
 
             break;
         case 'EADDRINUSE':
-            console.error(bind + ' is already in use');
+            logger.error(bind + ' is already in use');
             exitProcess = true;
 
             break;
         default:
+            logger.error(error);
             throw error;
     }
 
@@ -38,8 +41,11 @@ function onError(error: NodeJS.ErrnoException) {
     }
 }
 
+const logger = SharedService.getLogger();
+
 try {
     app.set('port', port);
+    app.locals.logger = logger;
 
     // Map storing the auth tokens for users using the Google data provider
     app.locals.googleAuthClients = {};
@@ -48,8 +54,8 @@ try {
     server.listen(port);
     server.on('error', onError);
 
-    console.log(`Cocktail Keeper API has started on port ${port}`);
+    logger.info(`Cocktail Keeper API has started on port ${port}`);
 } catch(error) {
-    console.log('Error starting the API: %o', error);
+    logger.error('Error starting the API', error);
     process.exit(1);
 }

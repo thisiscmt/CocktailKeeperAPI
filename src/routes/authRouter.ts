@@ -29,9 +29,8 @@ authRouter.get('/google', async (request: Request, response: Response) => {
         });
 
         response.redirect(url);
-    } catch (_error) {
-        // TODO: Log this error
-
+    } catch (error) {
+        request.app.locals.logger.error(error);
         response.status(500).send('Error authenticating Google account');
     }
 });
@@ -65,19 +64,17 @@ authRouter.post('/google/token', async (request: Request, response: Response) =>
         });
 
         response.status(200).send();
-    } catch (_error) {
-        // TODO: Log this error
-
+    } catch (error) {
+        request.app.locals.logger.error(error);
         response.status(500).send('Error authenticating Google account');
     }
 });
 
-authRouter.post('/google/refresh', async (_request: Request, response: Response) => {
+authRouter.post('/google/refresh', async (request: Request, response: Response) => {
     try {
         // TODO
-    } catch (_error) {
-        // TODO: Log this error
-
+    } catch (error) {
+        request.app.locals.logger.error(error);
         response.status(500).send('Error refreshing Google access');
     }
 });

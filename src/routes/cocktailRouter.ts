@@ -33,8 +33,7 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
 
                 if (!request.app.locals.googleAuthClients[authState]) {
                     response.status(401).send('Authentication failed');
-
-                    // TODO: Log this somewhere
+                    request.app.locals.logger.error(`Could not find an authentication client for ID '${authState}'`);
 
                     return;
                 }
@@ -69,9 +68,7 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
                 break;
         }
     } catch (error) {
-        // TODO: Log this somewhere
-        console.log(error);
-
+        request.app.locals.logger.error(error);
         response.status(500).send('Error retrieving cocktail data');
     }
 });
@@ -100,8 +97,7 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
 
                 if (!request.app.locals.googleAuthClients[authState]) {
                     response.status(401).send('Authentication failed');
-
-                    // TODO: Log this somewhere
+                    request.app.locals.logger.error(`Could not find an authentication client for ID '${authState}'`);
 
                     return;
                 }
@@ -130,9 +126,9 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
                         media
                     });
 
-                    backup = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
                 }
 
+                backup = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
                 response.status(200).send(backup);
 
                 break;
@@ -142,9 +138,7 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
                 return;
         }
     } catch (error) {
-        // TODO: Log this somewhere
-        console.log(error);
-
+        request.app.locals.logger.error(error);
         response.status(500).send('Error storing cocktail data');
     }
 });
@@ -167,8 +161,9 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
 
                 if (!request.app.locals.googleAuthClients[authState]) {
                     response.status(401).send('Authentication failed');
+                    request.app.locals.logger.error(`Could not find an authentication client for ID '${authState}'`);
 
-                    // TODO: Log this somewhere
+                    return;
                 }
 
                 const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
@@ -181,9 +176,7 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
                 break;
         }
     } catch (error) {
-        // TODO: Log this somewhere
-        console.log(error);
-
+        request.app.locals.logger.error(error);
         response.status(500).send('Error retrieving metadata for cocktail data backup');
     }
 });
