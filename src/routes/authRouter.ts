@@ -23,9 +23,7 @@ authRouter.get('/google', async (request: Request, response: Response) => {
         // The 'drive.file' scope is considered non-sensitive and allows enough access to read/write Cocktail Keeper backups
         const url = request.app.locals.googleAuthClients[authState].generateAuthUrl({
             access_type: 'offline',
-            scope: [
-                'https://www.googleapis.com/auth/drive.file'
-            ],
+            scope: ['https://www.googleapis.com/auth/drive.file'],
             include_granted_scopes: true,
             state: request.query.state
         });
@@ -42,6 +40,7 @@ authRouter.post('/google/token', async (request: Request, response: Response) =>
     try {
         if (request.body.state === undefined) {
             response.status(400).send('Missing state parameter');
+            return;
         }
 
         const authState = request.body.state;
@@ -68,9 +67,8 @@ authRouter.post('/google/token', async (request: Request, response: Response) =>
         response.status(200).send();
     } catch (_error) {
         // TODO: Log this error
-        // request.app.locals.logger.error(error);
 
-        response.status(500).send('Error obtaining access to Google account');
+        response.status(500).send('Error authenticating Google account');
     }
 });
 
@@ -79,7 +77,6 @@ authRouter.post('/google/refresh', async (_request: Request, response: Response)
         // TODO
     } catch (_error) {
         // TODO: Log this error
-        // request.app.locals.logger.error(error);
 
         response.status(500).send('Error refreshing Google access');
     }
