@@ -2,10 +2,11 @@ import fs from 'fs';
 import path from 'path';
 
 import { User } from '../models/models.js';
+import * as Constants from '../constants/constants.js';
 
 export const getUser = (userName: string) => {
-    const filePath = path.join(process.cwd(), 'app_data', 'users.dat');
-    const userData = fs.readFileSync(filePath, 'utf8');
+    const dataFilePath = path.join(process.cwd(), Constants.APP_DATA_DIRECTORY, 'users.dat');
+    const userData = fs.readFileSync(dataFilePath, 'utf8');
     let user;
 
     if (userData) {

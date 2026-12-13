@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import express, {Request, Response} from 'express';
 import { drive_v3, google } from 'googleapis';
 import Schema$File = drive_v3.Schema$File;
@@ -6,6 +8,7 @@ import { DataProvider } from '../enums/enums.js';
 import * as AuthService from '../services/userService.js';
 import * as DataService from '../services/dataService.js';
 import * as Constants from '../constants/constants.js';
+import {BackupMetadata} from '../models/models';
 
 const cocktailRouter = express.Router();
 
@@ -46,8 +49,8 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
                 } else {
                     const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
 
-                    if (result.files !== undefined && result.files.length > 0 && result.files[0].id) {
-                        fileId = result.files[0].id;
+                    if (result.id) {
+                        fileId = result.id;
                     } else {
                         response.status(404).send('Unable to find current backup');
                         return;
@@ -112,9 +115,9 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
                 const drive = google.drive({version: 'v3', auth: request.app.locals.googleAuthClients[authState] });
                 let backup = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
 
-                if (backup.files !== undefined && backup.files.length > 0 && backup.files[0].id) {
+                if (backup.id) {
                     await drive.files.update({
-                        fileId: backup.files[0].id,
+                        fileId: backup.id,
                         fields: 'id',
                         requestBody,
                         media
@@ -146,12 +149,35 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
 cocktailRouter.get('/backup/meta', async (request: Request, response: Response) => {
     try {
         const provider = request.query.provider || '';
+        const backupMetadata: BackupMetadata = {
+            id: '',
+            name: '',
+            size: '',
+            modifiedTime: ''
+        };
 
         switch (provider) {
             case DataProvider.Server:
             {
-                // TODO: Send metadata for the backup file
-                response.status(200).send({});
+                const user = AuthService.verifyUser(request.headers.authorization || '');
+
+                if (user) {
+                    const dataFilePath = path.join(process.cwd(), Constants.APP_DATA_DIRECTORY, user.id, Constants.COCKTAIL_DATA_FILE);
+
+                    try {
+                        const stats = fs.statSync(dataFilePath);
+
+                        backupMetadata.name = Constants.COCKTAIL_DATA_FILE;
+                        backupMetadata.size = stats.size.toString();
+                        backupMetadata.modifiedTime = stats.mtime.toISOString();
+                    } catch (error) {
+                        request.app.locals.logger.warning(`Unable to find the backup file at ${dataFilePath}`, error);
+                    }
+
+                    response.status(200).send(backupMetadata);
+                } else {
+                    response.status(401).send('Authentication failed');
+                }
 
                 break;
             }
@@ -167,7 +193,13 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
                 }
 
                 const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
-                response.status(200).send(result);
+
+                backupMetadata.id = result.id;
+                backupMetadata.name = result.name;
+                backupMetadata.size = result.size;
+                backupMetadata.modifiedTime = result.modifiedTime;
+
+                response.status(200).send(backupMetadata);
 
                 break;
             }
