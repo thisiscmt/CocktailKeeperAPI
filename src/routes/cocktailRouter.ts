@@ -1,14 +1,12 @@
-import fs from 'fs';
-import path from 'path';
 import express, {Request, Response} from 'express';
 import { drive_v3, google } from 'googleapis';
 import Schema$File = drive_v3.Schema$File;
 
+import { BackupMetadata } from '../models/models';
 import { DataProvider } from '../enums/enums.js';
 import * as AuthService from '../services/userService.js';
 import * as DataService from '../services/dataService.js';
 import * as Constants from '../constants/constants.js';
-import {BackupMetadata} from '../models/models';
 
 const cocktailRouter = express.Router();
 
@@ -25,6 +23,7 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
                     const cocktailDataJSON = await DataService.getServerBackup(user);
                     response.status(200).send(cocktailDataJSON);
                 } else {
+                    request.app.locals.logger.error('Authentication failed', { metadata: request.headers.authorization });
                     response.status(401).send('Authentication failed');
                 }
 
@@ -35,34 +34,25 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
                 const authState = request.cookies[Constants.AUTH_STATE_COOKIE] || '';
 
                 if (!request.app.locals.googleAuthClients[authState]) {
-                    response.status(401).send('Authentication failed');
                     request.app.locals.logger.error(`Could not find an authentication client for ID '${authState}'`);
+                    response.status(401).send('Authentication failed');
 
                     return;
                 }
 
                 const drive = google.drive({version: 'v3', auth: request.app.locals.googleAuthClients[authState] });
-                let fileId: string;
+                const result = await DataService.getGoogleBackupMetadata(request.app.locals.googleAuthClients[authState]);
 
-                if (request.query.fileId) {
-                    fileId = request.query.fileId as string;
+                if (result) {
+                    const file = await drive.files.export({
+                        fileId: result.id,
+                        mimeType: 'application/json'
+                    });
+
+                    response.status(200).send(file.data);
                 } else {
-                    const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
-
-                    if (result.id) {
-                        fileId = result.id;
-                    } else {
-                        response.status(404).send('Unable to find current backup');
-                        return;
-                    }
+                    response.status(200).send();
                 }
-
-                const file = await drive.files.export({
-                    fileId,
-                    mimeType: 'application/json'
-                });
-
-                response.status(200).send(file.data);
 
                 break;
             }
@@ -83,11 +73,14 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
         switch (provider) {
             case DataProvider.Server:
             {
-                const user = AuthService.verifyUser(request.headers.authorization || '');
+                const authHeader = request.headers.authorization || '';
+                const user = AuthService.verifyUser(authHeader);
 
                 if (user) {
                     await DataService.createServerBackup(user, request.body.data);
-                    response.status(200).send();
+                    const backupMetadata = DataService.getServerBackupMetadata(authHeader);
+
+                    response.status(200).send(backupMetadata);
                 } else {
                     response.status(401).send('Authentication failed');
                 }
@@ -113,11 +106,11 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
                 };
 
                 const drive = google.drive({version: 'v3', auth: request.app.locals.googleAuthClients[authState] });
-                let backup = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
+                const result = await DataService.getGoogleBackupMetadata(request.app.locals.googleAuthClients[authState]);
 
-                if (backup.id) {
+                if (result && result.id) {
                     await drive.files.update({
-                        fileId: backup.id,
+                        fileId: result.id,
                         fields: 'id',
                         requestBody,
                         media
@@ -128,11 +121,11 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
                         requestBody,
                         media
                     });
-
                 }
 
-                backup = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
-                response.status(200).send(backup);
+                const backupMetadata = await DataService.getGoogleBackupMetadata(request.app.locals.googleAuthClients[authState]);
+
+                response.status(200).send(backupMetadata);
 
                 break;
             }
@@ -149,34 +142,22 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
 cocktailRouter.get('/backup/meta', async (request: Request, response: Response) => {
     try {
         const provider = request.query.provider || '';
-        const backupMetadata: BackupMetadata = {
-            id: '',
-            name: '',
-            size: '',
-            modifiedTime: ''
-        };
 
         switch (provider) {
             case DataProvider.Server:
             {
-                const user = AuthService.verifyUser(request.headers.authorization || '');
-
-                if (user) {
-                    const dataFilePath = path.join(process.cwd(), Constants.APP_DATA_DIRECTORY, user.id, Constants.COCKTAIL_DATA_FILE);
-
-                    try {
-                        const stats = fs.statSync(dataFilePath);
-
-                        backupMetadata.name = Constants.COCKTAIL_DATA_FILE;
-                        backupMetadata.size = stats.size.toString();
-                        backupMetadata.modifiedTime = stats.mtime.toISOString();
-                    } catch (error) {
-                        request.app.locals.logger.warning(`Unable to find the backup file at ${dataFilePath}`, error);
+                try {
+                    const result = DataService.getServerBackupMetadata(request.headers.authorization || '');
+                    response.status(200).send(result);
+                } catch (error) {
+                    if (error instanceof Error) {
+                        if (error.cause === 'AuthFailed') {
+                            response.status(401).send(error.message);
+                        } else if (error.cause === 'MissingFile') {
+                            request.app.locals.logger.warn(error.message);
+                            response.status(200).send();
+                        }
                     }
-
-                    response.status(200).send(backupMetadata);
-                } else {
-                    response.status(401).send('Authentication failed');
                 }
 
                 break;
@@ -192,14 +173,8 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
                     return;
                 }
 
-                const result = await DataService.getBackupFromGoogle(request.app.locals.googleAuthClients[authState]);
-
-                backupMetadata.id = result.id;
-                backupMetadata.name = result.name;
-                backupMetadata.size = result.size;
-                backupMetadata.modifiedTime = result.modifiedTime;
-
-                response.status(200).send(backupMetadata);
+                const result = await DataService.getGoogleBackupMetadata(request.app.locals.googleAuthClients[authState]);
+                response.status(200).send(result);
 
                 break;
             }

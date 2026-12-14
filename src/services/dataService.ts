@@ -1,9 +1,10 @@
-import path from 'path';
 import fs from 'fs';
+import path from 'path';
 import { Auth, google } from 'googleapis';
 
 import { BackupMetadata, User } from '../models/models.js';
 import * as Constants from '../constants/constants.js';
+import * as UserService from './userService.js';
 
 export const getServerBackup = (user: User): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -37,72 +38,49 @@ export const createServerBackup = (user: User, cocktailDataJSON: string): Promis
     });
 };
 
-export const getBackupFromGoogle = async (authClient: Auth.OAuth2Client): Promise<BackupMetadata> => {
+export const getServerBackupMetadata = (authHeader: string) => {
+    const user = UserService.verifyUser(authHeader);
+
+    if (user) {
+        const dataFilePath = path.join(process.cwd(), Constants.APP_DATA_DIRECTORY, user.id, Constants.COCKTAIL_DATA_FILE);
+
+        try {
+            const stats = fs.statSync(dataFilePath);
+
+            const backupMetadata: BackupMetadata = {
+                id: stats.ino.toString(),
+                name: Constants.COCKTAIL_DATA_FILE,
+                modifiedTime: stats.mtime.toISOString(),
+                size: stats.size.toString()
+            };
+
+            return backupMetadata;
+        } catch (_error) {
+            throw new Error(`Unable to find the backup file at ${dataFilePath}`, { cause: 'MissingFile' });
+        }
+    } else {
+        throw new Error('Authentication failed', { cause: 'AuthFailed' });
+    }
+};
+
+export const getGoogleBackupMetadata = async (authClient: Auth.OAuth2Client): Promise<BackupMetadata | undefined> => {
     const drive = google.drive({version: 'v3', auth: authClient });
-    const backupMetadata = {
-        id: '',
-        name: '',
-        size: '',
-        modifiedTime: ''
-    };
 
     const result = await drive.files.list({
-        q: `name = '${Constants.COCKTAIL_DATA_FILE}'`,
+        q: `name='${Constants.COCKTAIL_DATA_FILE}' and trashed=false`,
         pageSize: 10,
         fields: 'files(id, name, modifiedTime, size)',
         spaces: 'drive'
     });
 
     if (result.data.files && result.data.files.length > 0) {
-        backupMetadata.id = result.data.files[0].id || '';
-        backupMetadata.name = result.data.files[0].name || '';
-        backupMetadata.size = result.data.files[0].size || ''
-        backupMetadata.modifiedTime = result.data.files[0].modifiedTime || '';
+        return {
+            id: result.data.files[0].id || '',
+            name: result.data.files[0].name || '',
+            size: result.data.files[0].size || '',
+            modifiedTime: result.data.files[0].modifiedTime || ''
+        }
     }
 
-    return backupMetadata;
+    return;
 };
-
-// export const getGoogleAppFolder = async (drive: Drive): Promise<{ id: string, isNew: boolean }> => {
-//     let folderId: string;
-//     let isNew = false;
-//
-//     const result = await drive.files.list({
-//         q: `name = '${Constants.COCKTAIL_DATA_FOLDER}'`,
-//         pageSize: 10,
-//         fields: 'files(id, name)',
-//         spaces: 'appDataFolder'
-//     });
-//
-//     if (result.data.files === undefined  || result.data.files?.length === 0) {
-//         const folder = await drive.files.create({
-//             requestBody: {
-//                 name: Constants.COCKTAIL_DATA_FOLDER,
-//                 mimeType: "application/vnd.google-apps.folder"
-//             }
-//         });
-//
-//         folderId = folder.data.id || '';
-//         isNew = true;
-//     } else {
-//         const result = await drive.files.list({
-//             spaces: 'appDataFolder',
-//             fields: 'files(id, name)',
-//             pageSize: 10
-//         });
-//
-//
-//         const folderContents = await drive.files.list({
-//             q: `name = '${Constants.COCKTAIL_DATA_FILE}'`,
-//             pageSize: 10,
-//             fields: 'files(id, name)',
-//
-//             spaces: 'appDataFolder'
-//         });
-//
-//
-//         folderId = result.data.files[0].id || '';
-//     }
-//
-//     return { id: folderId, isNew };
-// };
