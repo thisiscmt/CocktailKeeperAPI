@@ -66,7 +66,25 @@ authRouter.post('/google/token', async (request: Request, response: Response) =>
         response.status(200).send();
     } catch (error) {
         request.app.locals.logger.error(error);
-        response.status(500).send('Error authenticating Google account');
+        response.status(500).send('Error authenticating a Google account');
+    }
+});
+
+authRouter.post('/google/logout', async (request: Request, response: Response) => {
+    try {
+        const authState = request.cookies[Constants.AUTH_STATE_COOKIE];
+        const authClient = request.app.locals.googleAuthClients[authState] as google.Auth.OAuth2Client;
+
+        if (authClient.credentials.access_token) {
+            authClient.revokeToken(authClient.credentials.access_token);
+            delete request.app.locals.googleAuthClients[authState];
+            response.clearCookie(Constants.AUTH_STATE_COOKIE);
+        }
+
+        response.status(204).send();
+    } catch (error) {
+        request.app.locals.logger.error(error);
+        response.status(500).send('Error logging out a Google account');
     }
 });
 
