@@ -167,8 +167,17 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
                 const authState = request.cookies[Constants.AUTH_STATE_COOKIE] || '';
 
                 if (!request.app.locals.googleAuthClients[authState]) {
+                    let msg: string;
+
+                    if (authState) {
+                        response.clearCookie(Constants.AUTH_STATE_COOKIE);
+                        msg = `Could not find an authentication client for ID '${authState}'`;
+                    } else {
+                        msg = 'Missing authentication state cookie';
+                    }
+
+                    request.app.locals.logger.error(msg);
                     response.status(401).send('Authentication failed');
-                    request.app.locals.logger.error(`Could not find an authentication client for ID '${authState}'`);
 
                     return;
                 }
