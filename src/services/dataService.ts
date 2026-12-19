@@ -5,6 +5,7 @@ import { Auth, google } from 'googleapis';
 import { BackupMetadata, User } from '../models/models.js';
 import * as Constants from '../constants/constants.js';
 import * as UserService from './userService.js';
+import {SAMPLE_RECIPE_DATA_FILE} from '../constants/constants.js';
 
 export const getServerBackup = (user: User): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -83,4 +84,18 @@ export const getGoogleBackupMetadata = async (authClient: Auth.OAuth2Client): Pr
     }
 
     return;
+};
+
+export const getSampleRecipes = (): Promise<string> => {
+    return new Promise((resolve, reject) => {
+        const dataFilePath = path.join(process.cwd(), Constants.APP_DATA_DIRECTORY, Constants.SAMPLE_RECIPE_DATA_FILE);
+
+        fs.readFile(dataFilePath, { encoding: 'utf8' }, (error, data) => {
+            if (error) {
+                reject(error);
+            }
+
+            resolve(data);
+        });
+    });
 };

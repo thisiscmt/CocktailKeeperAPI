@@ -2,7 +2,6 @@ import express, {Request, Response} from 'express';
 import { drive_v3, google } from 'googleapis';
 import Schema$File = drive_v3.Schema$File;
 
-import { BackupMetadata } from '../models/models';
 import { DataProvider } from '../enums/enums.js';
 import * as AuthService from '../services/userService.js';
 import * as DataService from '../services/dataService.js';
@@ -194,6 +193,17 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
     } catch (error) {
         request.app.locals.logger.error(error);
         response.status(500).send('Error retrieving metadata for cocktail data backup');
+    }
+});
+
+cocktailRouter.get('/samples', async (request: Request, response: Response) => {
+    try {
+        const cocktailDataJSON = await DataService.getSampleRecipes();
+
+        response.status(200).send(cocktailDataJSON);
+    } catch (error) {
+        request.app.locals.logger.error(error);
+        response.status(500).send('Error retrieving sample recipe data');
     }
 });
 
