@@ -14,7 +14,7 @@
 
 # misc
 .DS_Store
-.env.local
+.env
 .env.development.local
 .env.test.local
 .env.production.local
@@ -24,6 +24,8 @@ yarn-debug.log*
 yarn-error.log*
 
 app_data/*
+
+api.log
 
 .idea/*
 .run/*
