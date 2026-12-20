@@ -192,7 +192,14 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
         }
     } catch (error) {
         request.app.locals.logger.error(error);
-        response.status(500).send('Error retrieving metadata for cocktail data backup');
+
+        if (error instanceof Error) {
+            if (error.message === 'No refresh token is set.') {
+                response.status(401).send('Authentication failed');
+            }
+        } else {
+            response.status(500).send('Error retrieving metadata for cocktail data backup');
+        }
     }
 });
 
