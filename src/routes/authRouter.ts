@@ -75,10 +75,14 @@ authRouter.post('/google/logout', async (request: Request, response: Response) =
         const authState = request.cookies[Constants.AUTH_STATE_COOKIE];
         const authClient = request.app.locals.googleAuthClients[authState] as google.Auth.OAuth2Client;
 
-        if (authClient && authClient.credentials && authClient.credentials.access_token) {
-            authClient.revokeToken(authClient.credentials.access_token);
+        response.clearCookie(Constants.AUTH_STATE_COOKIE);
+
+        if (authClient) {
+            if (authClient.credentials && authClient.credentials.access_token) {
+                authClient.revokeToken(authClient.credentials.access_token);
+            }
+
             delete request.app.locals.googleAuthClients[authState];
-            response.clearCookie(Constants.AUTH_STATE_COOKIE);
         }
 
         response.status(204).send();
