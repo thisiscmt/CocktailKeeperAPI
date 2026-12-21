@@ -5,7 +5,6 @@ import { Auth, google } from 'googleapis';
 import { BackupMetadata, User } from '../models/models.js';
 import * as Constants from '../constants/constants.js';
 import * as UserService from './userService.js';
-import {SAMPLE_RECIPE_DATA_FILE} from '../constants/constants.js';
 
 export const getServerBackup = (user: User): Promise<string> => {
     return new Promise((resolve, reject) => {

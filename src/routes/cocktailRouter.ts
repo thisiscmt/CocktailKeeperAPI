@@ -50,9 +50,7 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
 
                     response.status(200).send(file.data);
                 } else {
-                    // An empty body is sent to indicate no backup was found. It's done this way versus returning a 404 to allow clients to avoid
-                    // the need for special exception handling.
-                    response.status(200).send();
+                    response.status(404).send('Backup file was not found');
                 }
 
                 break;
@@ -63,6 +61,8 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
         }
     } catch (error) {
         request.app.locals.logger.error(error);
+
+        // TODO: If the file couldn't be found, include that message in the response
         response.status(500).send('Error retrieving cocktail data');
     }
 });
@@ -156,7 +156,7 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
                             response.status(401).send(error.message);
                         } else if (error.cause === 'MissingFile') {
                             request.app.locals.logger.warn(error.message);
-                            response.status(200).send();
+                            response.status(404).send('Backup file was not found');
                         }
                     }
                 }
@@ -184,7 +184,12 @@ cocktailRouter.get('/backup/meta', async (request: Request, response: Response) 
                 }
 
                 const result = await DataService.getGoogleBackupMetadata(request.app.locals.googleAuthClients[authState]);
-                response.status(200).send(result);
+
+                if (result) {
+                    response.status(200).send(result);
+                } else {
+                    response.status(404).send('Backup file was not found');
+                }
 
                 break;
             }
