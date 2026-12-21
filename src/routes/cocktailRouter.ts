@@ -43,13 +43,15 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
                 const result = await DataService.getGoogleBackupMetadata(request.app.locals.googleAuthClients[authState]);
 
                 if (result) {
-                    const file = await drive.files.export({
+                    const file = await drive.files.get({
                         fileId: result.id,
-                        mimeType: 'application/json'
+                        alt: 'media'  // Needed to actually return the content of the file
                     });
 
                     response.status(200).send(file.data);
                 } else {
+                    // An empty body is sent to indicate no backup was found. It's done this way versus returning a 404 to allow clients to avoid
+                    // the need for special exception handling.
                     response.status(200).send();
                 }
 
