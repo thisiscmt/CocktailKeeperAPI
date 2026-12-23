@@ -3,7 +3,7 @@ import { drive_v3, google } from 'googleapis';
 import Schema$File = drive_v3.Schema$File;
 
 import { DataProvider } from '../enums/enums.js';
-import * as AuthService from '../services/userService.js';
+import * as UserService from '../services/userService.js';
 import * as DataService from '../services/dataService.js';
 import * as Constants from '../constants/constants.js';
 
@@ -16,7 +16,7 @@ cocktailRouter.get('/backup', async (request: Request, response: Response) => {
         switch (provider) {
             case DataProvider.Server:
             {
-                const user = AuthService.verifyUser(request.headers.authorization || '');
+                const user = UserService.verifyUser(request.headers.authorization || '');
 
                 if (user) {
                     const cocktailDataJSON = await DataService.getServerBackup(user);
@@ -75,7 +75,7 @@ cocktailRouter.post('/backup', async (request: Request, response: Response) => {
             case DataProvider.Server:
             {
                 const authHeader = request.headers.authorization || '';
-                const user = AuthService.verifyUser(authHeader);
+                const user = UserService.verifyUser(authHeader);
 
                 if (user) {
                     await DataService.createServerBackup(user, request.body.data);
