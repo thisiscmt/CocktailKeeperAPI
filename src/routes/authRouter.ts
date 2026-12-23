@@ -75,7 +75,13 @@ authRouter.post('/google/logout', async (request: Request, response: Response) =
         const authState = request.cookies[Constants.AUTH_STATE_COOKIE];
         const authClient = request.app.locals.googleAuthClients[authState] as google.Auth.OAuth2Client;
 
-        response.clearCookie(Constants.AUTH_STATE_COOKIE);
+        response.clearCookie(Constants.AUTH_STATE_COOKIE, {
+            secure: process.env.NODE_ENV === 'production',
+            domain: process.env.NODE_ENV === 'production' ? '.cmtybur.com' : undefined,
+            maxAge: 0,
+            httpOnly: false,
+            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+        });
 
         if (authClient) {
             if (authClient.credentials && authClient.credentials.access_token) {
